@@ -803,6 +803,7 @@
     if (name === "pulse") renderPulse(); if (name === "library") renderLibrary();
     if (name === "home") { drawMoon($("#heroMoon"), moonPhase(new Date())); } else HL.restoreHorizon();
     HL.onRoute(name);
+    if (name === "sky" && parts[1] === "code") $("#syncCard").scrollIntoView({ block: "center" });
     document.title = (name === "today" || name === "home" ? "" : name.charAt(0).toUpperCase() + name.slice(1) + " · ") + "Heart Lantern 心燈";
   }
   function dlgBackdrop(id) { var d = $(id); d.addEventListener("click", function (e) { if (e.target === d) d.close(); }); }

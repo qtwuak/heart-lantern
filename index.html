@@ -22,7 +22,7 @@
     <svg viewBox="0 0 40 48" aria-hidden="true"><path d="M20 2v5" stroke="var(--ink)" stroke-width="2" stroke-linecap="round"/><rect x="12" y="6" width="16" height="5" rx="2.5" fill="var(--cap)"/><path d="M10 14c0-3 5-4 10-4s10 1 10 4v14c0 3-5 5-10 5s-10-2-10-5z" fill="url(#lg)"/><path d="M15 12v21M20 11.5v22M25 12v21" stroke="rgba(120,40,40,.28)" stroke-width="1.2"/><rect x="12" y="32" width="16" height="5" rx="2.5" fill="var(--cap)"/><path d="M20 37v6M17 37l-1 5M23 37l1 5" stroke="var(--rose)" stroke-width="1.8" stroke-linecap="round"/><defs><linearGradient id="lg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#FFE29A"/><stop offset="1" stop-color="#FF8F70"/></linearGradient></defs></svg>
     <span><b>Heart Lantern</b><small lang="zh-Hant">心燈</small></span>
   </a>
-  <nav class="quick-nav" aria-label="Main"><a href="#today" data-nav="today">Check in</a><a href="#toolkit" data-nav="toolkit">Toolkit</a><a href="#lanterns" data-nav="lanterns">Lanterns</a><a href="#exams" data-nav="exams">Exam week</a><a href="#ze" data-nav="ze">Talk to Ze</a></nav>
+  <nav class="quick-nav" aria-label="Main"><a href="#today" data-nav="today">Check in</a><a href="#toolkit" data-nav="toolkit">Toolkit</a><a href="#lanterns" data-nav="lanterns">Lanterns</a><a href="#exams" data-nav="exams">Exam week</a><a href="#ze" data-nav="ze">Talk to Ze</a><a class="code-link" href="#sky/code">My code</a></nav>
   <div class="bar-actions">
     <a class="exam-chip" id="examChip" href="#exams" hidden></a>
     <a class="pill-btn help" href="#library">Get help</a>
@@ -33,7 +33,7 @@
 
 <dialog id="menu" aria-label="All pages">
   <div class="menu-top"><button class="pill-btn" id="themeBtn" type="button" aria-pressed="false">Switch to <span id="themeLabel">Dawn</span></button><button class="pill-btn" id="menuClose" type="button">Close</button></div>
-  <nav class="menu-list" aria-label="All pages"><a href="#home" data-nav="home"><span>Home</span><i lang="zh-Hant">首頁</i></a><a href="#today" data-nav="today"><span>Check in</span><i lang="zh-Hant">今天</i></a><a href="#toolkit" data-nav="toolkit"><span>Toolkit</span><i lang="zh-Hant">工具</i></a><a href="#lanterns" data-nav="lanterns"><span>Lanterns</span><i lang="zh-Hant">天燈</i></a><a href="#sky" data-nav="sky"><span>Sky journal</span><i lang="zh-Hant">星空</i></a><a href="#exams" data-nav="exams"><span>Exam week</span><i lang="zh-Hant">考試</i></a><a href="#ze" data-nav="ze"><span>Talk to Ze</span><i lang="zh-Hant">聊聊</i></a><a href="#library" data-nav="library"><span>Help and guides</span><i lang="zh-Hant">求助</i></a><a href="#pulse" data-nav="pulse"><span>Campus pulse</span><i lang="zh-Hant">校園</i></a><a href="#about" data-nav="about"><span>About</span><i lang="zh-Hant">關於</i></a></nav>
+  <nav class="menu-list" aria-label="All pages"><a href="#sky/code"><span>My code</span><i lang="zh-Hant">同步</i></a><a href="#home" data-nav="home"><span>Home</span><i lang="zh-Hant">首頁</i></a><a href="#today" data-nav="today"><span>Check in</span><i lang="zh-Hant">今天</i></a><a href="#toolkit" data-nav="toolkit"><span>Toolkit</span><i lang="zh-Hant">工具</i></a><a href="#lanterns" data-nav="lanterns"><span>Lanterns</span><i lang="zh-Hant">天燈</i></a><a href="#sky" data-nav="sky"><span>Sky journal</span><i lang="zh-Hant">星空</i></a><a href="#exams" data-nav="exams"><span>Exam week</span><i lang="zh-Hant">考試</i></a><a href="#ze" data-nav="ze"><span>Talk to Ze</span><i lang="zh-Hant">聊聊</i></a><a href="#library" data-nav="library"><span>Help and guides</span><i lang="zh-Hant">求助</i></a><a href="#pulse" data-nav="pulse"><span>Campus pulse</span><i lang="zh-Hant">校園</i></a><a href="#about" data-nav="about"><span>About</span><i lang="zh-Hant">關於</i></a></nav>
 </dialog>
 
 <main id="main">
@@ -47,6 +47,7 @@
         <div class="ask">
           <p id="askLabel">How is your inner weather right now?</p>
           <div class="moods" id="heroMoods" role="group" aria-labelledby="askLabel"></div>
+          <p class="code-hint">Using another device? <a href="#sky/code">Open my lantern code</a></p>
         </div>
       </div>
       <p class="vertical" lang="zh-Hant" aria-hidden="true">把心事交給夜空</p>

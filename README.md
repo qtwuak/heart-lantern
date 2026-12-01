@@ -1,25 +1,20 @@
 # Heart Lantern 心燈
 
-A calm, interactive mental wellness web application designed for university students. Built with an OLED-dark scrollytelling experience, daily mood and sleep tracking, an anonymous community lantern wall, exam focus tools, and an AI companion.
+A student mental wellbeing site built around paper lanterns. Student project, not a medical or crisis service.
 
 ## Features
 
-* **Scrollytelling Landing Experience:** Smooth-scroll narrative chapters paired with an interactive 3D wireframe background (`Three.js` & `Lenis`).
-* **Today & Inner Weather:** Daily check-ins to log mood, stress levels, sleep hours, and personal notes, paired with dynamic lunar phases and streak tracking.
-* **Sky Journal & Insights:** Interactive constellation charts, a 5-week mood calendar, and automated sleep-to-mood pattern insights.
-* **Anonymous Lantern Wall:** Write and release anonymous thoughts into a shared sky, or send support by lighting others' lanterns.
-* **Exam Quest & Focus Tools:** Exam countdowns with study pacing plans, a 25/5 Pomodoro focus timer, daily wellness quests, and guided 4-7-8 / Box breathing exercises.
-* **Ze AI Companion:** A supportive conversational companion with built-in crisis safety detection, demo mode, and optional OpenAI / xAI API integration.
-* **Cross-Device Sync:** Lightweight Node.js + Express backend that persists sleep logs, check-ins, and chat history across devices using a personal sync code.
+* Daily check-in, sky journal and anonymous lantern wall
+* Toolkit: PHQ-4 self-check, worry sorter, thought reframer, generated sounds, wind-down planner, printable support plan
+* Exam week tools, breathing, quick guides, hotlines and campus counselling details
+* Ze, an AI companion (demo replies, or your own OpenAI-compatible key)
+* Campus pulse concept (sample data only)
 
-## Tech Stack
+## Hosting
 
-* **Frontend:** HTML5, CSS3, Vanilla JavaScript, Three.js, Lenis
-* **Backend:** Node.js, Express
-* **Storage:** Atomic JSON file persistence & `localStorage` caching
+* **GitHub Pages:** upload `index.html`, `css/` and `js/`. Everything works and data stays in the browser. Lanterns are not shared.
+* **With the server:** `npm install`, then `npm start`. Lanterns are shared and students can opt in to sync. Set the `ADMIN_SECRET` environment variable to enable admin deletion.
 
-## Getting Started
+## Files
 
-1. **Install dependencies:**
-   ```bash
-   npm install
+`js/lantern.js` (3D lantern and animation), `js/app.js` (main pages), `js/tools.js` (toolkit), `js/data.js` (editable content).

@@ -10,7 +10,9 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
 const DB_FILE = path.join(DATA_DIR, "database.json");
-const ADMIN_SECRET = process.env.ADMIN_SECRET || "yzu-nomin-2026";
+// No default password: the admin delete route stays off until ADMIN_SECRET is set.
+const ADMIN_SECRET = process.env.ADMIN_SECRET || "";
+const VALID_KEY = /^[\w-]{8,80}$/;
 
 if (!fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -41,8 +43,8 @@ function saveDB() {
 }
 
 function getUserBucket(syncKey) {
-  const cleanKey = String(syncKey || "default").trim().slice(0, 80);
-  if (!db.users[cleanKey]) {
+  const cleanKey = syncKey;
+  if (!Object.prototype.hasOwnProperty.call(db.users, cleanKey)) {
     db.users[cleanKey] = {
       checkins: {},
       exams: [],
@@ -62,19 +64,24 @@ const PII_OR_ABUSE = /\b([sS]?1[0-4]\d{5,6}|09\d{2}[-\s]?\d{3}[-\s]?\d{3})\b|(fu
 
 app.use(express.json({ limit: "1mb" }));
 
-app.use(express.static(__dirname, {
-  extensions: ["html"],
-  index: "index.html"
-}));
+// Serve only the website's own folders. Never serve the project root: it holds data/database.json.
+app.use("/css", express.static(path.join(__dirname, "css")));
+app.use("/js", express.static(path.join(__dirname, "js")));
+
+// Sync codes must be long and plain.
+app.use(["/api/state", "/api/chat"], (req, res, next) => {
+  const key = String(req.headers["x-sync-key"] || req.query.key || (req.body && req.body.key) || "");
+  if (!VALID_KEY.test(key) || key in Object.prototype) return res.status(400).json({ error: "Bad sync key" });
+  req.syncKey = key;
+  next();
+});
 
 app.get("/api/health", (req, res) => {
   res.json({ ok: true, time: new Date().toISOString() });
 });
 
 app.get("/api/state", (req, res) => {
-  const key = req.headers["x-sync-key"] || req.query.key;
-  if (!key) return res.status(400).json({ error: "Missing sync key" });
-  const user = getUserBucket(key);
+  const user = getUserBucket(req.syncKey);
   res.json({
     checkins: user.checkins,
     exams: user.exams,
@@ -86,9 +93,7 @@ app.get("/api/state", (req, res) => {
 });
 
 app.post("/api/state", (req, res) => {
-  const key = req.headers["x-sync-key"] || req.body.key;
-  if (!key) return res.status(400).json({ error: "Missing sync key" });
-  const user = getUserBucket(key);
+  const user = getUserBucket(req.syncKey);
   const body = req.body || {};
 
   if (body.checkins && typeof body.checkins === "object") {
@@ -112,9 +117,7 @@ app.post("/api/state", (req, res) => {
 });
 
 app.post("/api/chat", (req, res) => {
-  const key = req.headers["x-sync-key"] || req.body.key;
-  if (!key) return res.status(400).json({ error: "Missing sync key" });
-  const user = getUserBucket(key);
+  const user = getUserBucket(req.syncKey);
 
   if (req.body && req.body.reset) {
     user.chat = [];
@@ -128,13 +131,13 @@ app.post("/api/chat", (req, res) => {
 
 // Get shared community lanterns (excluding hidden ones)
 app.get("/api/lanterns", (req, res) => {
-  const visible = db.lanterns.filter((l) => !l.hidden).slice(0, 100);
+  const visible = db.lanterns.filter((l) => !l.hidden).slice(0, 100).map(({ token, ...l }) => l);
   res.json({ lanterns: visible });
 });
 
 // Create new lantern with privacy/safety validation
 app.post("/api/lanterns", (req, res) => {
-  const { id, tag, text, handle } = req.body || {};
+  const { tag, text, handle } = req.body || {};
   const cleanText = String(text || "").trim();
   if (cleanText.length < 3) {
     return res.status(400).json({ error: "Lantern text too short" });
@@ -143,7 +146,8 @@ app.post("/api/lanterns", (req, res) => {
     return res.status(400).json({ error: "Contains personal ID, phone number, or inappropriate language." });
   }
   const lantern = {
-    id: id || "srv_" + crypto.randomBytes(5).toString("hex"),
+    id: "srv_" + crypto.randomBytes(8).toString("hex"),
+    token: crypto.randomBytes(16).toString("hex"),
     tag: String(tag || "Venting").slice(0, 32),
     text: cleanText.slice(0, 400),
     handle: String(handle || "Quiet Lantern").slice(0, 40),
@@ -155,7 +159,17 @@ app.post("/api/lanterns", (req, res) => {
   db.lanterns.unshift(lantern);
   db.lanterns = db.lanterns.slice(0, 150);
   saveDB();
-  res.json({ ok: true, lantern });
+  const { token, ...shown } = lantern;
+  res.json({ ok: true, lantern: shown, token });
+});
+
+// The author can remove their own lantern with the token they got when posting
+app.delete("/api/lanterns/:id", (req, res) => {
+  const given = req.headers["x-delete-token"];
+  const before = db.lanterns.length;
+  db.lanterns = db.lanterns.filter((l) => !(l.id === req.params.id && l.token && l.token === given));
+  saveDB();
+  res.json({ ok: before !== db.lanterns.length });
 });
 
 // Light a lantern with a hug
@@ -184,7 +198,7 @@ app.post("/api/lanterns/:id/report", (req, res) => {
 // Developer / Admin permanent delete endpoint
 app.delete("/api/admin/lanterns/:id", (req, res) => {
   const secret = req.headers["x-admin-secret"];
-  if (secret !== ADMIN_SECRET) {
+  if (!ADMIN_SECRET || secret !== ADMIN_SECRET) {
     return res.status(403).json({ error: "Invalid developer password" });
   }
   const before = db.lanterns.length;

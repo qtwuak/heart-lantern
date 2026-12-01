@@ -53,10 +53,14 @@
 
   /* ---------- optional server (server.js). GitHub Pages has none, so everything stays local there ---------- */
   var ONLINE = false;
-  var syncOn = function () { return ONLINE && store.get("syncOn", false); };
+  var CFG = HL.config || {};
+  var CLOUD = !!(CFG.firebaseProjectId && CFG.firebaseApiKey);
+  var pulled = false, cloudTimer = null;
+  var syncOn = function () { return (CLOUD || ONLINE) && store.get("syncOn", false); };
   function newKey() {
-    var b = new Uint8Array(12); crypto.getRandomValues(b);
-    return "hl-" + Array.prototype.map.call(b, function (x) { return (x % 36).toString(36); }).join("");
+    var b = new Uint8Array(12), abc = "abcdefghjkmnpqrstuvwxyz23456789"; crypto.getRandomValues(b);
+    var c = Array.prototype.map.call(b, function (x) { return abc[x % abc.length]; }).join("");
+    return "hl-" + c.slice(0, 4) + "-" + c.slice(4, 8) + "-" + c.slice(8);
   }
   var SYNC_KEY = store.get("syncKey", "");
   if (!SYNC_KEY) { SYNC_KEY = newKey(); store.set("syncKey", SYNC_KEY); }
@@ -72,10 +76,36 @@
     });
   }
 
+  function sharedCheckins() {
+    var out = {};
+    Object.keys(S.checkins).forEach(function (k) { out[k] = Object.assign({}, S.checkins[k]); delete out[k].note; });
+    return out;
+  }
+  function cloudRequest(code, opts) {
+    var url = "https://firestore.googleapis.com/v1/projects/" + encodeURIComponent(CFG.firebaseProjectId) + "/databases/(default)/documents/sync/" + encodeURIComponent(code) + "?key=" + encodeURIComponent(CFG.firebaseApiKey);
+    return fetch(url, opts).then(function (r) {
+      if (r.status === 404 && (!opts || !opts.method)) return null;
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    });
+  }
+  function cloudRead(code) {
+    return cloudRequest(code).then(function (d) { return d ? JSON.parse(d.fields.data.stringValue) : null; });
+  }
+  function cloudWrite() {
+    if (!syncOn() || !pulled) return;
+    var data = { checkins: sharedCheckins(), exams: S.exams, quests: S.quests, xp: S.xp, pomo: S.pomo, chat: S.chat.slice(-60) };
+    cloudRequest(SYNC_KEY, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fields: { data: { stringValue: JSON.stringify(data) } } }) })
+      .then(function () { syncStatus("Synced just now."); })
+      .catch(function () { syncStatus("Could not sync. Your data is still saved on this device."); });
+  }
+  function cloudQueue() { clearTimeout(cloudTimer); cloudTimer = setTimeout(cloudWrite, 600); }
+  function syncStatus(t) { var el = $("#syncStatus"); if (el) el.textContent = t; }
+
   function pushStateToServer() {
     if (!syncOn()) return;
-    var shared = {};
-    Object.keys(S.checkins).forEach(function (k) { shared[k] = Object.assign({}, S.checkins[k]); delete shared[k].note; });
+    if (CLOUD) return cloudQueue();
+    var shared = sharedCheckins();
     apiFetch("/api/state", {
       method: "POST",
       body: JSON.stringify({
@@ -90,6 +120,7 @@
 
   function pushChatToServer(reset) {
     if (!syncOn()) return;
+    if (CLOUD) return cloudQueue();
     apiFetch("/api/chat", {
       method: "POST",
       body: JSON.stringify(reset ? { reset: true } : { chat: S.chat })
@@ -97,8 +128,9 @@
   }
 
   function pullStateFromServer() {
-    if (syncOn()) apiFetch("/api/state").then(function (data) {
-      if (!data) return;
+    if (syncOn()) (CLOUD ? cloudRead(SYNC_KEY) : apiFetch("/api/state")).then(function (data) {
+      pulled = true;
+      if (!data) { pushStateToServer(); return; }
       var changed = false;
       if (data.checkins && Object.keys(data.checkins).length) {
         Object.keys(data.checkins).forEach(function (k) { S.checkins[k] = Object.assign({ note: "" }, data.checkins[k], S.checkins[k]); });
@@ -143,7 +175,7 @@
       }
       // Push any local-only items back up so both sides stay in sync
       pushStateToServer();
-    }).catch(function () {});
+    }).catch(function () { syncStatus("Could not reach sync. Your data is still saved on this device."); });
 
     apiFetch("/api/lanterns").then(function (res) {
       if (res && Array.isArray(res.lanterns)) {
@@ -153,23 +185,40 @@
     }).catch(function () {});
   }
 
+  function loadCode(v) {
+    var check = CLOUD ? cloudRead(v) : Promise.resolve(true);
+    check.then(function (found) {
+      if (!found) { syncStatus("No data found for that code. Check the spelling. Nothing was changed."); return; }
+      clearTimeout(cloudTimer); pulled = false;
+      SYNC_KEY = v; store.set("syncKey", v); store.set("syncOn", true);
+      S.checkins = {}; S.exams = []; S.quests = {}; S.xp = 0; S.pomo = {}; S.chat = [];
+      ["checkins", "exams", "quests", "xp", "pomo"].forEach(function (k) { store.set(k, S[k]); });
+      mountSyncCard(); pullStateFromServer(); toast("Loading your code");
+    }).catch(function () { syncStatus("Could not reach sync. Nothing was changed."); });
+  }
   function mountSyncCard() {
-    var view = $("#v-sky"); if (!ONLINE || !view) return;
+    var view = $("#v-sky"); if (!view) return;
     var old = $("#syncCard"); if (old) old.remove();
-    var on = store.get("syncOn", false);
+    var ready = CLOUD || ONLINE, on = syncOn();
     var card = h("div", { id: "syncCard", class: "card" },
-      h("h2", { text: "Sync across devices" }),
-      h("p", { class: "sub", text: "Optional. When on, your check-ins (without private notes), exams, quests and Ze chat are saved on this site's server under your code. Anyone who has the code can read them, so keep it to yourself." }));
+      h("h2", { text: "Your lantern code" }),
+      h("p", { class: "sub", text: "One code, no sign-up, no name. Turn sync on, then enter the same code on another device. Check-ins (without private notes), exams, quests and Ze chat are stored online under it. Anyone who has your code can read them, so keep it to yourself." }),
+      h("p", { class: "mycode", id: "myCode", text: SYNC_KEY }));
     var row = h("div", { class: "row" });
-    if (on) {
-      var inp = h("input", { type: "text", value: SYNC_KEY, "aria-label": "Sync code", class: "code" });
-      row.appendChild(inp);
-      row.appendChild(h("button", { type: "button", class: "btn btn-sm", text: "Load this code", onclick: function () {
-        var v = inp.value.trim(); if (!/^[\w-]{8,80}$/.test(v)) { toast("That code does not look right"); return; }
-        SYNC_KEY = v; store.set("syncKey", v); S.checkins = {}; S.exams = []; S.quests = {}; S.xp = 0; S.chat = []; pullStateFromServer(); toast("Loading your code"); } }));
-      row.appendChild(h("button", { type: "button", class: "btn btn-sm btn-ghost", text: "Turn sync off", onclick: function () { store.set("syncOn", false); mountSyncCard(); } }));
-    } else row.appendChild(h("button", { type: "button", class: "btn btn-sm btn-primary", text: "Turn sync on", onclick: function () { store.set("syncOn", true); mountSyncCard(); pullStateFromServer(); } }));
-    card.appendChild(row); view.appendChild(card);
+    row.appendChild(h("button", { type: "button", class: "btn btn-sm", text: "Copy code", onclick: function () {
+      (navigator.clipboard ? navigator.clipboard.writeText(SYNC_KEY) : Promise.reject()).then(function () { toast("Code copied"); }).catch(function () { toast("Select the code and copy it"); }); } }));
+    if (ready) row.appendChild(h("button", { type: "button", class: "btn btn-sm " + (on ? "btn-ghost" : "btn-primary"), text: on ? "Turn sync off" : "Turn sync on", onclick: function () {
+      store.set("syncOn", !on); clearTimeout(cloudTimer); pulled = false; mountSyncCard(); pullStateFromServer(); } }));
+    card.appendChild(row);
+    if (ready) {
+      var inp = h("input", { type: "text", class: "code", id: "otherCode", placeholder: "hl-xxxx-xxxx-xxxx", "aria-label": "Code from your other device", autocapitalize: "none", autocomplete: "off", spellcheck: "false" });
+      card.appendChild(h("form", { class: "row", onsubmit: function (e) {
+        e.preventDefault(); var v = inp.value.trim().toLowerCase();
+        if (!/^hl-[a-z0-9-]{11,60}$/.test(v)) { syncStatus("That code does not look right."); return; }
+        loadCode(v); } }, inp, h("button", { type: "submit", class: "btn btn-sm", text: "Use a code from another device" })));
+    }
+    card.appendChild(h("p", { class: "fine", id: "syncStatus", role: "status", text: !ready ? "Online sync is not connected on this copy of the site yet, so your data stays on this device." : on ? "Sync is on." : "Sync is off. Nothing is uploaded." }));
+    view.insertBefore(card, $("#stats"));
   }
   function paintWallMode() {
     $("#wallMode").textContent = ONLINE ? "Lanterns you release are shared with everyone who visits. Never include names or numbers." : "Lanterns you release stay on this device. The others here are examples written for the project.";
@@ -418,7 +467,13 @@
   var wipeArmed = false;
   function wipe() {
     var b = $("#wipeBtn"); if (!wipeArmed) { wipeArmed = true; b.textContent = "Tap again to erase everything"; setTimeout(function () { wipeArmed = false; b.textContent = "Erase my data"; }, 4000); return; }
-    wipeArmed = false; try { Object.keys(localStorage).filter(function (k) { return k.indexOf("hl.") === 0; }).forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
+    wipeArmed = false;
+    var gone = CLOUD && syncOn() ? cloudRequest(SYNC_KEY, { method: "DELETE" }) : Promise.resolve();
+    clearTimeout(cloudTimer); pulled = false;
+    gone.then(eraseLocal).catch(function () { b.textContent = "Erase my data"; toast("Could not delete the online copy. Nothing was erased. Try again."); });
+  }
+  function eraseLocal() {
+    try { Object.keys(localStorage).filter(function (k) { return k.indexOf("hl.") === 0; }).forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
     location.hash = "#today"; location.reload();
   }
 
@@ -780,7 +835,8 @@
     paintTonight(); renderQuests(); renderExams(); hydrateToday();
     if (!S.checkins[today()]) HL.sky.setHorizon("#FFA070");
     paintWallMode();
-    detectServer();
+    mountSyncCard();
+    if (CLOUD) pullStateFromServer(); else detectServer();
     route();
   }
   HL.app = { store: store, h: h, toast: toast, award: award, crisisCard: crisisCard, CRISIS: CRISIS, ymd: ymd };

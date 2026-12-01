@@ -86,7 +86,7 @@
     <div class="promise">
       <h2 class="display-2">Gentle with your feelings. Strict with your privacy.</h2>
       <dl>
-        <div><dt>No sign-up</dt><dd>No name, email or student ID is asked for.</dd></div>
+        <div><dt>No sign-up</dt><dd>No name, email or student ID. You get one private <a href="#sky">lantern code</a>.</dd></div>
         <div><dt>Yours to erase</dt><dd>Your journal stays in this browser unless you choose to sync it. Download it or delete it whenever you like.</dd></div>
         <div><dt>Honest about limits</dt><dd>This is a student project, not therapy. It will point you to people who can help.</dd></div>
       </dl>
@@ -221,7 +221,7 @@
       <div class="card"><h3>Five-week sky</h3><p class="sub">Each circle is a day. Colour shows mood from stormy to sunny.</p><div class="cal" id="cal"></div><div class="swatches" id="swatches"></div></div>
       <div class="card"><h3>What stands out</h3><div id="insights" class="insights"></div><div class="bars" id="tagBars"></div></div>
     </div>
-    <div class="card row-card"><div><h3>Your data</h3><p class="sub">Kept in this browser unless you turn on sync below.</p></div><div class="row"><button class="btn btn-sm" id="exportBtn" type="button">Download my data</button><button class="btn btn-sm btn-ghost" id="wipeBtn" type="button">Erase my data</button></div></div>
+    <div class="card row-card"><div><h3>Your data</h3><p class="sub">Kept in this browser unless you turn on sync with your lantern code.</p></div><div class="row"><button class="btn btn-sm" id="exportBtn" type="button">Download my data</button><button class="btn btn-sm btn-ghost" id="wipeBtn" type="button">Erase my data</button></div></div>
   </section>
 
   <!-- LANTERNS -->
@@ -351,6 +351,7 @@
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="js/config.js"></script>
 <script src="js/data.js"></script>
 <script src="js/lantern.js"></script>
 <script src="js/app.js"></script>

@@ -12,9 +12,19 @@ A student mental wellbeing site built around paper lanterns. Student project, no
 
 ## Hosting
 
-* **GitHub Pages:** upload `index.html`, `css/` and `js/`. Everything works and data stays in the browser. Lanterns are not shared.
+* **GitHub Pages:** upload `index.html`, `css/` and `js/`. Data stays in the browser. Lanterns are not shared.
 * **With the server:** `npm install`, then `npm start`. Lanterns are shared and students can opt in to sync. Set the `ADMIN_SECRET` environment variable to enable admin deletion.
 
 ## Files
 
 `js/lantern.js` (3D lantern and animation), `js/app.js` (main pages), `js/tools.js` (toolkit), `js/data.js` (editable content).
+
+## Cross-device sync on GitHub Pages (Firebase)
+
+1. At https://console.firebase.google.com create a project.
+2. Add a Firestore database (Standard edition, production mode, database ID `(default)`).
+3. In Firestore, open Rules, paste the contents of `firestore.rules` and publish.
+4. In Project settings, add a Web app. Copy `projectId` and `apiKey` into `js/config.js`.
+5. Upload `js/config.js`.
+
+A Firebase web API key is meant to be public; the rules are what limit access. Anyone who knows a code can read, change or delete that code's data.

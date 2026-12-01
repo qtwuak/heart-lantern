@@ -55,8 +55,8 @@ HL.data = (function () {
   ];
   var hotlines = [
     { n: "1925", t: "Safe Mind Line (安心專線)", d: "Free, 24 hours. Stress, mood, thoughts of suicide." },
-    { n: "1995", t: "Lifeline (生命線)", d: "24 hours. Crisis, suicide prevention, relationships." },
-    { n: "1980", t: "Teacher Chang (張老師)", d: "Daytime and evening, shorter hours on Sunday. Emotional support." },
+    { n: "1995", t: "Lifeline (生命線)", d: "24 hours, mainly in Chinese. Crisis, suicide prevention, relationships." },
+    { n: "1980", t: "Teacher Chang (張老師)", d: "Mon to Sat 9–12, 14–17, 18–21:30. Sun 9–12, 14–17. Hours can vary by area." },
     { n: "113", t: "Protection line (保護專線)", d: "24 hours. Abuse, violence, sexual harassment or assault." },
     { n: "110", t: "Police, or 119 for an ambulance", d: "Immediate danger. Tell a roommate, friend or campus security too." }
   ];
@@ -90,7 +90,7 @@ HL.data = (function () {
       note: "Comparison is a habit you can loosen with practice." }
   ];
   var sdgs = [
-    { n: 3, name: "Good Health and Well-being", color: "#4C9F38", ink: "#fff",
+    { n: 3, name: "Good Health and Well-being", color: "#2F7A22", ink: "#fff",
       target: "Target 3.4 promotes mental health and well-being.",
       how: "Daily check-ins, calming tools, exam-week support, hotline access and a gentle AI companion lower the barrier to looking after your mind." },
     { n: 4, name: "Quality Education", color: "#C5192D", ink: "#fff",

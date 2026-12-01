@@ -51,35 +51,35 @@
   };
   var today = function () { return ymd(new Date()); };
 
-  /* ---------- Cloud Database Sync (Node.js Backend) ---------- */
-  function getSyncKey() {
-    var k = store.get("syncKey", "");
-    if (!k) {
-      k = "hl-" + Math.random().toString(36).slice(2, 7) + "-" + Math.random().toString(36).slice(2, 7);
-      store.set("syncKey", k);
-    }
-    return k;
+  /* ---------- optional server (server.js). GitHub Pages has none, so everything stays local there ---------- */
+  var ONLINE = false;
+  var syncOn = function () { return ONLINE && store.get("syncOn", false); };
+  function newKey() {
+    var b = new Uint8Array(12); crypto.getRandomValues(b);
+    return "hl-" + Array.prototype.map.call(b, function (x) { return (x % 36).toString(36); }).join("");
   }
-  var SYNC_KEY = getSyncKey();
+  var SYNC_KEY = store.get("syncKey", "");
+  if (!SYNC_KEY) { SYNC_KEY = newKey(); store.set("syncKey", SYNC_KEY); }
   var serverLanterns = [];
 
   function apiFetch(url, opts) {
+    if (!ONLINE) return Promise.reject(new Error("offline"));
     opts = opts || {};
-    opts.headers = Object.assign({
-      "Content-Type": "application/json",
-      "X-Sync-Key": SYNC_KEY
-    }, opts.headers || {});
-    return fetch(url, opts).then(function (r) {
+    opts.headers = Object.assign({ "Content-Type": "application/json", "X-Sync-Key": SYNC_KEY }, opts.headers || {});
+    return fetch(url.replace(/^\//, ""), opts).then(function (r) {
       if (!r.ok) throw new Error("HTTP " + r.status);
       return r.json();
     });
   }
 
   function pushStateToServer() {
+    if (!syncOn()) return;
+    var shared = {};
+    Object.keys(S.checkins).forEach(function (k) { shared[k] = Object.assign({}, S.checkins[k]); delete shared[k].note; });
     apiFetch("/api/state", {
       method: "POST",
       body: JSON.stringify({
-        checkins: S.checkins,
+        checkins: shared,
         exams: S.exams,
         quests: S.quests,
         xp: S.xp,
@@ -89,6 +89,7 @@
   }
 
   function pushChatToServer(reset) {
+    if (!syncOn()) return;
     apiFetch("/api/chat", {
       method: "POST",
       body: JSON.stringify(reset ? { reset: true } : { chat: S.chat })
@@ -96,11 +97,11 @@
   }
 
   function pullStateFromServer() {
-    apiFetch("/api/state").then(function (data) {
+    if (syncOn()) apiFetch("/api/state").then(function (data) {
       if (!data) return;
       var changed = false;
       if (data.checkins && Object.keys(data.checkins).length) {
-        S.checkins = Object.assign({}, data.checkins, S.checkins);
+        Object.keys(data.checkins).forEach(function (k) { S.checkins[k] = Object.assign({ note: "" }, data.checkins[k], S.checkins[k]); });
         store.set("checkins", S.checkins);
         changed = true;
       }
@@ -153,34 +154,33 @@
   }
 
   function mountSyncCard() {
-    var skyView = $("#v-sky");
-    if (!skyView || $("#syncCard")) return;
+    var view = $("#v-sky"); if (!ONLINE || !view) return;
+    var old = $("#syncCard"); if (old) old.remove();
+    var on = store.get("syncOn", false);
     var card = h("div", { id: "syncCard", class: "card" },
-      h("h2", { text: "Cross-device sync code" }),
-      h("p", { class: "sub", text: "Your sleep logs, check-ins, and Ze chat history are saved to the server under this code. Enter the same code on your phone or another PC to load your history." })
-    );
-    var inp = h("input", { type: "text", value: SYNC_KEY, "aria-label": "Sync code", style: "max-width:260px;font-family:monospace" });
-    var status = h("span", { class: "fine", text: "Synced" });
-    var btn = h("button", {
-      type: "button",
-      class: "btn btn-sm btn-primary",
-      text: "Switch / Load code",
-      onclick: function () {
-        var val = inp.value.trim();
-        if (!val) return;
-        SYNC_KEY = val;
-        store.set("syncKey", SYNC_KEY);
-        S.checkins = {}; S.exams = []; S.quests = {}; S.xp = 0; S.chat = [];
-        status.textContent = "Loading…";
-        pullStateFromServer();
-        setTimeout(function () { status.textContent = "Loaded code: " + SYNC_KEY; toast("Synced with " + SYNC_KEY); }, 500);
-      }
-    });
-    var row = h("div", { class: "row" }, inp, btn, status);
-    card.appendChild(row);
-    skyView.appendChild(card);
+      h("h2", { text: "Sync across devices" }),
+      h("p", { class: "sub", text: "Optional. When on, your check-ins (without private notes), exams, quests and Ze chat are saved on this site's server under your code. Anyone who has the code can read them, so keep it to yourself." }));
+    var row = h("div", { class: "row" });
+    if (on) {
+      var inp = h("input", { type: "text", value: SYNC_KEY, "aria-label": "Sync code", class: "code" });
+      row.appendChild(inp);
+      row.appendChild(h("button", { type: "button", class: "btn btn-sm", text: "Load this code", onclick: function () {
+        var v = inp.value.trim(); if (!/^[\w-]{8,80}$/.test(v)) { toast("That code does not look right"); return; }
+        SYNC_KEY = v; store.set("syncKey", v); S.checkins = {}; S.exams = []; S.quests = {}; S.xp = 0; S.chat = []; pullStateFromServer(); toast("Loading your code"); } }));
+      row.appendChild(h("button", { type: "button", class: "btn btn-sm btn-ghost", text: "Turn sync off", onclick: function () { store.set("syncOn", false); mountSyncCard(); } }));
+    } else row.appendChild(h("button", { type: "button", class: "btn btn-sm btn-primary", text: "Turn sync on", onclick: function () { store.set("syncOn", true); mountSyncCard(); pullStateFromServer(); } }));
+    card.appendChild(row); view.appendChild(card);
   }
-
+  function paintWallMode() {
+    $("#wallMode").textContent = ONLINE ? "Lanterns you release are shared with everyone who visits. Never include names or numbers." : "Lanterns you release stay on this device. The others here are examples written for the project.";
+  }
+  function detectServer() {
+    if (!/^https?:/.test(location.protocol)) return;
+    fetch("api/health").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (!j || !j.ok) return;
+      ONLINE = true; paintWallMode(); mountSyncCard(); pullStateFromServer();
+    }).catch(function () {});
+  }
 
   /* ---------- XP + quests ---------- */
   var QUESTS = [
@@ -321,8 +321,9 @@
     if (!d.mood) { msg.textContent = "Pick today's weather first."; return; }
     var e = { date: today(), mood: d.mood, stress: d.stress || 0, sleep: d.sleep, tags: d.tags.slice(), note: d.note.trim().slice(0, 400), ts: Date.now() };
     S.checkins[e.date] = e; store.set("checkins", S.checkins);
-    msg.textContent = "Saved & synced to cloud."; pushStateToServer(); $("#saveBtn").textContent = "Update today's star";
-    HL.sky.setHorizon(HORIZON[e.mood]); paintAfter(e); award("checkin"); paintTonight(); toast("A new star is lit in your sky");
+    var risk = CRISIS.test(e.note);
+    msg.textContent = syncOn() ? "Saved and synced." : "Saved on this device."; pushStateToServer(); $("#saveBtn").textContent = "Update today's star";
+    HL.sky.setHorizon(HORIZON[e.mood]); paintAfter(e); if (risk) $("#after").prepend(crisisCard()); award("checkin"); paintTonight(); toast("A new star is lit in your sky");
   }
   function paintTonight() {
     var box = $("#tonight"); box.textContent = "";
@@ -425,7 +426,7 @@
   function crisisCard(extra) {
     var ul = h("ul", { class: "lines" });
     [["1925", "Safe Mind Line", "Free, 24 hours"], ["1995", "Lifeline", "24 hours"], ["110 / 119", "Police / ambulance", "If you are in danger right now"]].forEach(function (x) { ul.appendChild(h("li", {}, h("a", { class: "tel", href: "tel:" + x[0].split(" ")[0], text: x[0] }), h("span", {}, h("b", { text: x[1] }), h("small", { text: x[2] })))); });
-    var c = h("div", { class: "crisis", role: "alert" }, h("h3", { text: "You matter more than this moment." }), h("p", { text: "If you are thinking about ending your life or hurting yourself, please reach a person now. These are free in Taiwan:" }), ul, h("p", { class: "fine", text: "If you can, tell someone near you: a roommate, a friend, a teacher or campus security." }));
+    var c = h("div", { class: "crisis", role: "alert" }, h("h3", { text: "You matter more than this moment." }), h("p", { text: "If you are thinking about ending your life or hurting yourself, please reach a person now. In Taiwan:" }), ul, h("p", { class: "fine", text: "If you can, tell someone near you: a roommate, a friend, a teacher or campus security." }));
     if (extra) c.appendChild(extra); return c;
   }
 
@@ -434,14 +435,14 @@
   var NOUN = ["Persimmon", "Ginkgo", "Firefly", "Egret", "Plum", "Bamboo", "Heron", "Lantern", "Cloud", "Pangolin", "Magpie", "Camphor"];
   var TAGCLS = { "Venting": "rose", "Exam stress": "glow", "Lonely": "blue", "Small win": "mint", "Question": "lilac", "Gratitude": "gold" };
   function allLanterns() {
-    var ex = D.examples.map(function (x) { return { id: x.id, tag: x.tag, text: x.text, ts: Date.now() - x.h * 3600000, light: x.light, handle: ADJ[hashStr(x.id) % ADJ.length] + " " + NOUN[hashStr(x.id + "n") % NOUN.length], mine: false }; });
+    var ex = D.examples.map(function (x) { return { id: x.id, tag: x.tag, text: x.text, ts: Date.now() - x.h * 3600000, light: x.light, handle: ADJ[hashStr(x.id) % ADJ.length] + " " + NOUN[hashStr(x.id + "n") % NOUN.length], mine: false, example: true }; });
     var my = S.mine.map(function (x) { var o = {}; Object.keys(x).forEach(function (k) { o[k] = x[k]; }); o.mine = true; return o; });
     var seen = {}; my.forEach(function (m) { seen[m.id] = 1; }); var srv = serverLanterns.filter(function (s) { return !seen[s.id]; }); return my.concat(srv).concat(ex).filter(function (x) { return S.hidden.indexOf(x.id) < 0; }).sort(function (a, b) { return b.ts - a.ts; });
   }
   function ago(ts) { var s = Math.max(0, (Date.now() - ts) / 1000); if (s < 60) return "just now"; if (s < 3600) return Math.floor(s / 60) + " min ago"; if (s < 86400) return Math.floor(s / 3600) + " h ago"; return Math.floor(s / 86400) + " d ago"; }
   function lanternEl(x, i) {
     var cls = TAGCLS[x.tag] || "glow", lit = S.lit.indexOf(x.id) >= 0, count = (x.light || 0) + (lit ? 1 : 0);
-    var b = h("button", { type: "button", class: "lantern " + cls + (x.mine ? " mine" : ""), style: "--d:" + (-(i % 7) * 0.9) + "s;margin-top:" + ((hashStr(x.id) % 5) * 12) + "px", "aria-label": "Open lantern: " + x.text.slice(0, 60) });
+    var b = h("button", { type: "button", class: "lantern " + cls + (x.mine ? " mine" : ""), style: "--d:" + (-(i % 7) * 0.9) + "s;margin-top:" + ((hashStr(x.id) % 5) * 22) + "px" });
     b.appendChild(h("span", { class: "cap t" })); b.appendChild(h("span", { class: "paper" }, h("span", { class: "snip", text: x.text })));
     b.appendChild(h("span", { class: "cap b" })); b.appendChild(h("span", { class: "tassel" })); b.appendChild(h("span", { class: "lit", text: count ? count + " lit" : "" }));
     b.addEventListener("click", function () { openLantern(x.id); }); return b;
@@ -457,15 +458,15 @@
   function openLantern(id) {
     var x = allLanterns().filter(function (y) { return y.id === id; })[0]; if (!x) return;
     var lit = S.lit.indexOf(id) >= 0, count = (x.light || 0) + (lit ? 1 : 0), body = $("#lanternBody"), cls = TAGCLS[x.tag] || "glow"; body.textContent = "";
-    body.appendChild(h("div", { class: "meta", style: "--lc:var(--" + cls + ")" }, h("span", { class: "tag", text: x.tag }), h("span", { text: (x.handle || "You") + " · " + ago(x.ts) })));
+    body.appendChild(h("div", { class: "meta", style: "--lc:var(--" + cls + ")" }, h("span", { class: "tag", text: x.tag }), h("span", { text: (x.handle || "You") + (x.example ? ", example lantern" : ", " + ago(x.ts)) })));
     body.appendChild(h("h2", { id: "ldTitle", class: "sr", text: "Lantern" }));
     body.appendChild(h("p", { class: "lantern-big", text: x.text }));
     var row = h("div", { class: "row" });
     var lb = h("button", { type: "button", class: "btn " + (lit ? "lit-on" : ""), "aria-pressed": String(lit), text: (lit ? "Lit with a hug" : "Light it with a hug") + (count ? " · " + count : "") });
     lb.addEventListener("click", function () { var i = S.lit.indexOf(id); if (i >= 0) S.lit.splice(i, 1); else { S.lit.push(id); award("lantern"); apiFetch("/api/lanterns/" + encodeURIComponent(id) + "/light", { method: "POST" }).catch(function () {}); } store.set("lit", S.lit); renderSea(); openLantern(id); });
     row.appendChild(lb);
-    if (x.mine) row.appendChild(h("button", { type: "button", class: "btn btn-ghost", text: "Delete my lantern", onclick: function () { S.mine = S.mine.filter(function (m) { return m.id !== id; }); store.set("mine", S.mine); $("#lanternDlg").close(); renderSea(); toast("Lantern removed"); } }));
-    else row.appendChild(h("button", { type: "button", class: "btn btn-ghost", text: "Report", onclick: function () { S.hidden.push(id); store.set("hidden", S.hidden); $("#lanternDlg").close(); renderSea(); toast("Thanks, we hid it for you"); } }));
+    if (x.mine) row.appendChild(h("button", { type: "button", class: "btn btn-ghost", text: "Delete my lantern", onclick: function () { if (x.token) apiFetch("/api/lanterns/" + encodeURIComponent(id), { method: "DELETE", headers: { "X-Delete-Token": x.token } }).catch(function () {}); serverLanterns = serverLanterns.filter(function (m) { return m.id !== id; }); S.mine = S.mine.filter(function (m) { return m.id !== id; }); store.set("mine", S.mine); $("#lanternDlg").close(); renderSea(); toast("Lantern removed"); } }));
+    else row.appendChild(h("button", { type: "button", class: "btn btn-ghost", text: ONLINE ? "Report" : "Hide", onclick: function () { apiFetch("/api/lanterns/" + encodeURIComponent(id) + "/report", { method: "POST" }).catch(function () {}); S.hidden.push(id); store.set("hidden", S.hidden); $("#lanternDlg").close(); renderSea(); toast("Hidden for you"); } }));
     row.appendChild(h("button", { type: "button", class: "btn btn-ghost", text: "Close", onclick: function () { $("#lanternDlg").close(); } }));
     body.appendChild(row);
     var d = $("#lanternDlg"); if (!d.open) d.showModal();
@@ -484,8 +485,9 @@
       var box = $("#wallCrisis"); box.textContent = "";
       box.appendChild(crisisCard(h("div", { class: "row" }, h("a", { class: "btn btn-primary", href: "#ze", text: "Talk to Ze now" }), h("button", { type: "button", class: "btn", text: "Release it anyway", onclick: function () { submitPost(true); } })))); box.hidden = false; return;
     }
+    if (/\b(s?1[0-4]\d{5,6}|09\d{2}[-\s]?\d{3}[-\s]?\d{3})\b/i.test(text)) { msg.textContent = "Remove the student ID or phone number first."; return; }
     var id = "m" + Date.now().toString(36), o = { id: id, tag: S.wallTag, text: text.slice(0, 400), ts: Date.now(), light: 0, handle: pick(ADJ) + " " + pick(NOUN) };
-    S.mine.unshift(o); store.set("mine", S.mine); apiFetch("/api/lanterns", { method: "POST", body: JSON.stringify(o) }).catch(function () {}); ta.value = ""; $("#wallCount").textContent = "0/400"; $("#wallCrisis").hidden = true; msg.textContent = "";
+    S.mine.unshift(o); store.set("mine", S.mine); apiFetch("/api/lanterns", { method: "POST", body: JSON.stringify(o) }).then(function (r) { if (r.lantern) { o.id = r.lantern.id; o.token = r.token; store.set("mine", S.mine); renderSea(); } }).catch(function (e) { if (e.message !== "offline") toast("Kept on this device only. The server did not accept it."); }); ta.value = ""; $("#wallCount").textContent = "0/400"; $("#wallCrisis").hidden = true; msg.textContent = "";
     var l = h("div", { class: "lantern " + (TAGCLS[o.tag] || "glow") + " launch" }, h("span", { class: "cap t" }), h("span", { class: "paper" }, h("span", { class: "snip", text: o.text })), h("span", { class: "cap b" }), h("span", { class: "tassel" }));
     document.body.appendChild(l); setTimeout(function () { l.remove(); }, 3100);
     toast("Your lantern is rising"); award("lantern"); setTimeout(renderSea, 350);
@@ -619,7 +621,7 @@
   ];
   var DEMO_DEFAULT = [["Thank you for telling me. I am listening, and what you feel makes sense.", "If it helps, we can slow things down: tell me the one part that feels heaviest right now.", "What would feel like a small relief tonight?"], ["That sounds like a lot to carry. I am glad you are not holding it completely alone.", "We can pick one small step together, like a short break, a message to someone, or just writing down what is going on.", "What would feel most doable?"]];
   function demoReply(text, share) {
-    if (CRISIS.test(text)) return "I am really glad you told me. What you are feeling sounds very painful, and I want you to stay safe. Are you thinking about ending your life, and are you safe right now? Please reach a person now: call 1925 (free, 24 hours) or 1995 (Lifeline, 24 hours). If you are in immediate danger call 110 or 119. If you can, tell someone near you, like a roommate, friend or teacher. I am here and will stay with you while you reach out.";
+    if (CRISIS.test(text)) return "I am really glad you told me. What you are feeling sounds very painful, and I want you to stay safe. Are you thinking about ending your life, and are you safe right now? Please reach a person now: call 1925 (free, 24 hours) or 1995 (Lifeline, 24 hours). If you are in immediate danger call 110 or 119. If you can, tell someone near you, like a roommate, friend or teacher. You can keep writing here while you reach out.";
     var found = null; for (var i = 0; i < DEMO.length; i++) if (DEMO[i].re.test(text)) { found = i; break; }
     var parts, key; if (found == null) { key = "d"; parts = DEMO_DEFAULT[(S.zeIdx[key] = (S.zeIdx[key] || 0) + 1) % DEMO_DEFAULT.length]; } else parts = DEMO[found].a;
     var out = parts.join("\n\n");
@@ -719,15 +721,15 @@
 
   /* ---------- about ---------- */
   function renderAbout() {
-    var s = $("#sdgs"); s.textContent = "";
-    D.sdgs.forEach(function (g) { s.appendChild(h("div", { class: "sdg", style: "background:" + g.color + ";color:" + g.ink }, h("div", { class: "n", text: "SDG " + g.n }), h("h3", { text: g.name }), h("p", { text: g.target }), h("p", { text: g.how }))); });
-    var mods = [["Daily check-in and inner weather", 1], ["Sky journal and constellation", 1], ["Anonymous lantern wall", 1], ["Exam quest, timer and breathing", 1], ["Ze companion (demo and optional AI)", 1], ["Quick-guide library and hotlines", 1], ["Campus pulse dashboard (sample data)", 1], ["Shared database and student accounts", 0], ["Admin moderation page", 0]];
-    var done = mods.filter(function (m) { return m[1]; }).length; $("#progLine").textContent = done + " of " + mods.length + " planned modules work in this prototype (" + Math.round(done / mods.length * 100) + "%). The last two need a server.";
+    var s = $("#sdgs"); s.textContent = ""; var row = $("#sdgrow"); row.textContent = ""; D.sdgs.forEach(function (g) { row.appendChild(h("a", { href: "#about", text: "SDG " + g.n + ", " + g.name })); });
+    D.sdgs.forEach(function (g) { s.appendChild(h("div", { class: "sdg", style: "background:" + g.color + ";color:" + g.ink }, h("div", { class: "n", text: "SDG " + g.n }), h("h2", { text: g.name }), h("p", { text: g.target }), h("p", { text: g.how }))); });
+    var mods = [["Daily check-in and inner weather", 1], ["Sky journal and constellation", 1], ["Anonymous lantern wall", 1], ["Exam quest, timer and breathing", 1], ["Ze companion (demo and optional AI)", 1], ["Quick-guide library and hotlines", 1], ["Campus pulse dashboard (sample data)", 1], ["Toolkit: self-check, worry sorter, reframer, sounds, sleep, support plan", 1], ["Shared lanterns and sync (needs server.js hosted)", 1], ["Student accounts", 0], ["Admin moderation page", 0]];
+    var done = mods.filter(function (m) { return m[1]; }).length; $("#progLine").textContent = done + " of " + mods.length + " planned modules work in this prototype (" + Math.round(done / mods.length * 100) + "%). The last two are still to be built.";
     var m = $("#mods"); m.textContent = ""; mods.forEach(function (x) { m.appendChild(h("div", { class: "mod" + (x[1] ? "" : " todo") }, h("i"), document.createTextNode(x[0]), h("small", { text: x[1] ? "working" : "next" }))); });
-    var plan = [["Today", ["Greeting + moon phase", "Inner weather check-in form", "Tonight's thought, quests, quick actions"]], ["Sky journal", ["Stats tiles", "Constellation chart", "Five-week sky + insights"]], ["Lanterns", ["Write and release a lantern", "Lantern sky with filters", "Open, light with a hug, report"]], ["Exam quest", ["Daily quests and levels", "Exam countdowns + plan", "Timer, breathing, grounding"]], ["Talk to Ze", ["Chat window", "Crisis card on risk words", "Optional AI key settings"]], ["Library", ["Hotlines", "Search and topics", "Step-by-step guides"]], ["Campus pulse", ["Weekly mood and stress chart", "Topics and colleges", "Privacy rule: hide groups under 10"]], ["About", ["SDG mapping", "Progress and page plan", "Roadmap and safety"]]];
+    var plan = [["Toolkit", ["Self-check", "Worry sorter and reframer", "Sounds, sleep, support plan"]], ["Today", ["Greeting + moon phase", "Inner weather check-in form", "Tonight's thought, quests, quick actions"]], ["Sky journal", ["Stats tiles", "Constellation chart", "Five-week sky + insights"]], ["Lanterns", ["Write and release a lantern", "Lantern sky with filters", "Open, light with a hug, report"]], ["Exam quest", ["Daily quests and levels", "Exam countdowns + plan", "Timer, breathing, grounding"]], ["Talk to Ze", ["Chat window", "Crisis card on risk words", "Optional AI key settings"]], ["Library", ["Hotlines", "Search and topics", "Step-by-step guides"]], ["Campus pulse", ["Weekly mood and stress chart", "Topics and colleges", "Privacy rule: hide groups under 10"]], ["About", ["SDG mapping", "Progress and page plan", "Roadmap and safety"]]];
     var p = $("#plan"); p.textContent = ""; plan.forEach(function (x) { var w = h("div", { class: "wire" }, h("b", { text: x[0] })); x[1].forEach(function (t) { w.appendChild(h("div", { class: "blk", text: t })); }); p.appendChild(w); });
-    var rm = $("#roadmap"); rm.textContent = ""; [["Server and database.", "Node.js with a real database so lanterns are shared between students."], ["Student accounts.", "Sign-in with a school email, with nicknames kept apart from identities."], ["Moderation.", "An admin page to review reported lanterns."], ["Traditional Chinese interface.", "A language toggle across every page."], ["Real campus pulse.", "Opt-in anonymous data with the hide-small-groups rule."]].forEach(function (x) { rm.appendChild(h("li", {}, h("b", { text: x[0] + " " }), document.createTextNode(x[1]))); });
-    var sf = $("#safety"); sf.textContent = ""; ["Risk words open a hotline card on the wall and in chat.", "Ze is clearly labelled as an AI companion, never a therapist.", "No names, no student IDs, no tracking. Data stays on the device in this version.", "Campus numbers are hidden for groups under 10 students.", "Reduced-motion and keyboard friendly."].forEach(function (t) { sf.appendChild(h("li", { text: t })); });
+    var rm = $("#roadmap"); rm.textContent = ""; [["Host the server.", "Run server.js somewhere with a real database so lanterns are shared between students."], ["Student accounts.", "Sign-in with a school email, with nicknames kept apart from identities."], ["Moderation.", "An admin page to review reported lanterns."], ["Traditional Chinese interface.", "A language toggle across every page."], ["Test with students.", "Ask students and a counsellor what helps and what feels wrong."]].forEach(function (x) { rm.appendChild(h("li", {}, h("b", { text: x[0] + " " }), document.createTextNode(x[1]))); });
+    var sf = $("#safety"); sf.textContent = ""; ["Risk words open a hotline card on the wall and in chat.", "Ze is clearly labelled as an AI companion, never a therapist.", "No names or student IDs are asked for. Data stays on the device unless a student turns on sync.", "Campus numbers are hidden for groups under 10 students.", "Reduced-motion and keyboard friendly."].forEach(function (t) { sf.appendChild(h("li", { text: t })); });
   }
 
   HL.restoreHorizon = function () { var e = S.checkins[today()]; HL.sky.setHorizon(e ? HORIZON[e.mood] : "#FFA070"); };
@@ -736,17 +738,16 @@
     document.documentElement.setAttribute("data-sky", t); $("#themeBtn").setAttribute("aria-pressed", String(t === "dawn")); $("#themeLabel").textContent = t === "dawn" ? "Night" : "Dawn";
     HL.sky.refresh();
   }
-  var VIEWS = ["home", "today", "sky", "lanterns", "exams", "ze", "library", "pulse", "about"];
+  var VIEWS = ["home", "toolkit", "today", "sky", "lanterns", "exams", "ze", "library", "pulse", "about"];
   function route() {
-    var name = (location.hash || "#home").slice(1); if (name === "main") return; if (VIEWS.indexOf(name) < 0) name = "home";
+    var parts = (location.hash || "#home").slice(1).split("/"), name = parts[0]; if (name === "main") return; if (VIEWS.indexOf(name) < 0) name = "home";
     $$(".view").forEach(function (v) { v.hidden = v.dataset.view !== name; });
-    $$(".tabs a").forEach(function (a) { if (a.dataset.nav === name) { a.setAttribute("aria-current", "page"); a.scrollIntoView({ inline: "center", block: "nearest" }); } else a.removeAttribute("aria-current"); });
-    if (HL.scrollToTop) HL.scrollToTop(); else window.scrollTo(0, 0);
+    $$("[data-nav]").forEach(function (a) { if (a.dataset.nav === name) { a.setAttribute("aria-current", "page"); } else a.removeAttribute("aria-current"); });
+    window.scrollTo(0, 0); var menu = $("#menu"); if (menu.open) menu.close(); document.body.dataset.page = name; HL.tool = parts[1]; if (name === "toolkit" && HL.showTool) HL.showTool(parts[1]);
     if (name === "sky") renderSky(); if (name === "exams") { renderExams(); renderQuests(); } if (name === "lanterns") renderSea();
     if (name === "pulse") renderPulse(); if (name === "library") renderLibrary();
     if (name === "home") { drawMoon($("#heroMoon"), moonPhase(new Date())); } else HL.restoreHorizon();
-    if (HL.reveal) HL.reveal($(".view:not([hidden])"));
-    if (HL.storyUpdate) HL.storyUpdate();
+    HL.onRoute(name);
     document.title = (name === "today" || name === "home" ? "" : name.charAt(0).toUpperCase() + name.slice(1) + " · ") + "Heart Lantern 心燈";
   }
   function dlgBackdrop(id) { var d = $(id); d.addEventListener("click", function (e) { if (e.target === d) d.close(); }); }
@@ -760,15 +761,28 @@
     $("#exportBtn").addEventListener("click", exportData); $("#wipeBtn").addEventListener("click", wipe);
     $("#themeBtn").addEventListener("click", function () { var t = document.documentElement.getAttribute("data-sky") === "dawn" ? "night" : "dawn"; store.set("theme", t); applyTheme(t); renderSky(); });
     ["#lanternDlg", "#guideDlg", "#breathDlg"].forEach(dlgBackdrop);
+    $("#menuBtn").addEventListener("click", function () { $("#menu").showModal(); $("#menuBtn").setAttribute("aria-expanded", "true"); });
+    $("#menuClose").addEventListener("click", function () { $("#menu").close(); });
+    $("#menu").addEventListener("close", function () { $("#menuBtn").setAttribute("aria-expanded", "false"); });
+    $("#menu").addEventListener("click", function (e) { if (e.target.closest("a")) $("#menu").close(); });
+    $(".skip").addEventListener("click", function (e) { e.preventDefault(); var t = $(".view:not([hidden]) h1"); if (t) t.focus(); });
+    D.weather.forEach(function (x) {
+      var b = h("button", { type: "button", style: "--c:var(--m" + x.v + ")", onclick: function () { S.draft.mood = x.v; S.touched = true; paintForm(); HL.sky.setHorizon(HORIZON[x.v]); location.hash = "#today"; } });
+      b.innerHTML = D.icons[x.v]; b.appendChild(h("span", { text: x.name }));
+      b.addEventListener("pointerenter", function () { HL.sky.setMood(x.v); }); b.addEventListener("focus", function () { HL.sky.setMood(x.v); });
+      b.addEventListener("pointerleave", function () { HL.sky.setMood(0); }); b.addEventListener("blur", function () { HL.sky.setMood(0); });
+      $("#heroMoods").appendChild(b);
+    });
     window.addEventListener("hashchange", route);
     var rz; window.addEventListener("resize", function () { clearTimeout(rz); rz = setTimeout(function () { if (!$("#v-sky").hidden) renderSky(); if (!$("#v-pulse").hidden) renderPulse(); }, 150); });
     setInterval(renderExams, 60000);
     applyTheme(store.get("theme", "night"));
     paintTonight(); renderQuests(); renderExams(); hydrateToday();
     if (!S.checkins[today()]) HL.sky.setHorizon("#FFA070");
-    mountSyncCard();
-    pullStateFromServer();
+    paintWallMode();
+    detectServer();
     route();
   }
+  HL.app = { store: store, h: h, toast: toast, award: award, crisisCard: crisisCard, CRISIS: CRISIS, ymd: ymd };
   boot();
 })();

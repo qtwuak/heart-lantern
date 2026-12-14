@@ -155,7 +155,7 @@
   function start(k) {
     try { if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)(); ctx.resume(); }
     catch (e) { $("#soundMsg").textContent = "This browser cannot play generated sound."; return; }
-    var out = ctx.createGain(); out.gain.value = $("#vol-" + k).value / 100 * .5; out.connect(ctx.destination);
+    var out = ctx.createGain(); out.gain.value = $("#vol-" + k).value / 100 * .9; out.connect(ctx.destination);
     live[k] = { out: out, stop: SOUNDS[k].make(out) }; paintMixer();
   }
   function paintMixer() {
@@ -164,8 +164,8 @@
   Object.keys(SOUNDS).forEach(function (k) {
     var b = h("button", { type: "button", id: "snd-" + k, "aria-pressed": "false" }, h("b", { text: SOUNDS[k].name }), h("small", { text: "Off" }));
     b.addEventListener("click", function () { if (live[k]) stop(k); else start(k); });
-    var v = h("input", { type: "range", id: "vol-" + k, min: "0", max: "100", value: "50", "aria-label": SOUNDS[k].name + " volume" });
-    v.addEventListener("input", function () { if (live[k]) live[k].out.gain.value = v.value / 100 * .5; });
+    var v = h("input", { type: "range", id: "vol-" + k, min: "0", max: "100", value: "70", "aria-label": SOUNDS[k].name + " volume" });
+    v.addEventListener("input", function () { if (live[k]) live[k].out.gain.value = v.value / 100 * .9; });
     $("#mixer").appendChild(h("div", { class: "channel" }, b, v));
   });
   $("#soundStop").addEventListener("click", function () { Object.keys(live).forEach(stop); });

@@ -27,6 +27,7 @@
   <div class="bar-actions">
     <a class="exam-chip" id="examChip" href="#exams" hidden></a>
     <a class="pill-btn help" href="#library">Get help</a>
+    <button class="pill-btn" id="soundBtn" type="button" aria-haspopup="dialog">Sound</button>
     <button class="pill-btn breathe" id="breatheBtn" type="button">Breathe</button>
     <button class="pill-btn" id="menuBtn" type="button" aria-expanded="false" aria-controls="menu">Menu</button>
   </div>
@@ -34,7 +35,7 @@
 
 <dialog id="menu" aria-label="All pages">
   <div class="menu-top"><button class="pill-btn" id="themeBtn" type="button" aria-pressed="false">Switch to <span id="themeLabel">Dawn</span></button><button class="pill-btn" id="menuClose" type="button">Close</button></div>
-  <nav class="menu-list" aria-label="All pages"><a href="#sky/code"><span>My code</span><i lang="zh-Hant">同步</i></a><a href="#home" data-nav="home"><span>Home</span><i lang="zh-Hant">首頁</i></a><a href="#today" data-nav="today"><span>Check in</span><i lang="zh-Hant">今天</i></a><a href="#toolkit" data-nav="toolkit"><span>Toolkit</span><i lang="zh-Hant">工具</i></a><a href="#lanterns" data-nav="lanterns"><span>Lanterns</span><i lang="zh-Hant">天燈</i></a><a href="#sky" data-nav="sky"><span>Sky journal</span><i lang="zh-Hant">星空</i></a><a href="#exams" data-nav="exams"><span>Exam week</span><i lang="zh-Hant">考試</i></a><a href="#ze" data-nav="ze"><span>Talk to Ze</span><i lang="zh-Hant">聊聊</i></a><a href="#library" data-nav="library"><span>Help and guides</span><i lang="zh-Hant">求助</i></a><a href="#pulse" data-nav="pulse"><span>Campus pulse</span><i lang="zh-Hant">校園</i></a><a href="#about" data-nav="about"><span>About</span><i lang="zh-Hant">關於</i></a></nav>
+  <nav class="menu-list" aria-label="All pages"><a href="#profile" data-nav="profile"><span>My profile</span><i lang="zh-Hant">我的</i></a><a href="#sky/code"><span>My code</span><i lang="zh-Hant">同步</i></a><a href="#home" data-nav="home"><span>Home</span><i lang="zh-Hant">首頁</i></a><a href="#today" data-nav="today"><span>Check in</span><i lang="zh-Hant">今天</i></a><a href="#toolkit" data-nav="toolkit"><span>Toolkit</span><i lang="zh-Hant">工具</i></a><a href="#lanterns" data-nav="lanterns"><span>Lanterns</span><i lang="zh-Hant">天燈</i></a><a href="#sky" data-nav="sky"><span>Sky journal</span><i lang="zh-Hant">星空</i></a><a href="#exams" data-nav="exams"><span>Exam week</span><i lang="zh-Hant">考試</i></a><a href="#ze" data-nav="ze"><span>Talk to Ze</span><i lang="zh-Hant">聊聊</i></a><a href="#library" data-nav="library"><span>Help and guides</span><i lang="zh-Hant">求助</i></a><a href="#pulse" data-nav="pulse"><span>Campus pulse</span><i lang="zh-Hant">校園</i></a><a href="#about" data-nav="about"><span>About</span><i lang="zh-Hant">關於</i></a></nav>
 </dialog>
 
 <main id="main">
@@ -67,7 +68,7 @@
           <li><h2>Light the paper.</h2><p>Give it a colour. Exam stress, loneliness, gratitude, or just needing to vent.</p></li>
           <li><h2>Let it rise.</h2><p>Watch it leave your hands. Then take one slow breath before you go back to your day.</p></li>
         </ol>
-        <a class="btn btn-primary btn-lg ritual-cta" href="#lanterns">Release a lantern</a>
+        <div class="ritual-cta"><a class="btn btn-primary btn-lg" href="#lanterns">Release a lantern</a><button class="btn btn-lg btn-ghost" id="ritualBreathe" type="button">Or breathe for 1 minute, on a timer</button></div>
       </div>
     </div>
 
@@ -134,6 +135,7 @@
       </div>
     </div>
     <div id="after" class="after"></div>
+    <div id="advice" class="after"></div>
   </section>
 
   <!-- TOOLKIT -->
@@ -235,7 +237,8 @@
       <div class="block field"><label for="wallText"><span>What would you like to release?</span><span class="count" id="wallCount">0/400</span></label>
         <textarea id="wallText" maxlength="400" rows="4" placeholder="A rough week, a small win, a question you are scared to ask. No names, no student IDs."></textarea></div>
       <fieldset class="block"><legend>Colour it</legend><div class="chips" id="wallTags"></div></fieldset>
-      <div class="row"><button class="btn btn-primary" id="postBtn" type="submit">Release lantern</button><span class="fine" id="wallMsg" role="status"></span></div>
+      <div class="row"><button class="btn btn-primary" id="postBtn" type="submit">Release lantern</button><button class="btn" id="wallAdviceBtn" type="button">Get advice on this</button><span class="fine" id="wallMsg" role="status"></span></div>
+      <div id="wallAdvice" aria-live="polite"></div>
       <div id="wallCrisis" hidden></div>
     </form>
     <details class="guide"><summary>House rules</summary><ul><li>Be kind. No bullying, no naming people, no private details about anyone.</li><li>No student IDs, phone numbers or anything that points to a person.</li><li>Lanterns get a random nickname. There are no accounts or names.</li><li>If you are in danger, use the numbers in the Library, not the wall.</li></ul></details>
@@ -303,6 +306,7 @@
     <div class="head"><h1 tabindex="-1">Help and guides</h1></div>
     <div class="card crisis-card"><h2>Reach a person now</h2><p class="sub">If you might hurt yourself, or someone is hurting you, call. These lines are in Taiwan.</p><ul class="lines" id="hotlines"></ul>
       <div class="campus"><h3>Counselling on campus (諮就組)</h3><p>Counseling and Career Development Section, room R8302, third floor of the Student Activity Center. Walk in, or email <a href="mailto:wecare@saturn.yzu.edu.tw">wecare@saturn.yzu.edu.tw</a>. Listed office hours: Monday to Friday, 09:00 to 11:30 and 13:00 to 16:30.</p><p><a href="https://www.yzu.edu.tw/admin/st/index.php/en-us/counseling-guidence/counseling-services/individual-counseling" target="_blank" rel="noopener">Check the YZU counselling page</a></p></div></div>
+    <section class="card" id="directory" aria-labelledby="dirTitle"><h2 id="dirTitle">Professional help directory</h2><p class="sub">Real people you can contact, from free hotlines to clinics. Pick a type to narrow the list.</p><div class="chips" id="dirFilters" role="group" aria-label="Type of help"></div><ul class="dir" id="dirList"></ul><p class="fine" id="dirNote"></p></section>
     <div class="row filters-row"><div class="field grow"><label class="sr" for="libSearch">Search guides</label><input type="text" id="libSearch" placeholder="Search: sleep, exam, group, lonely…"></div></div>
     <div class="chips" id="libTopics"></div>
     <div class="guides" id="guideGrid"></div>
@@ -333,6 +337,26 @@
       <div class="card"><h3>Safety and privacy by design</h3><ul class="tips" id="safety"></ul></div>
     </div>
   </section>
+
+  <!-- PROFILE -->
+  <section class="view" data-view="profile" id="v-profile" hidden>
+    <div class="head"><h1 tabindex="-1">My profile</h1><p class="lede">Make this space yours. Everything here is optional, and there is still no account.</p></div>
+    <div class="grid2">
+      <form class="card" id="profileForm" autocomplete="off">
+        <div class="avatar-row"><div class="avatar" id="avatar" role="img" aria-label="Your profile picture"></div>
+          <div class="col-btns"><label class="btn btn-sm" for="avatarFile">Upload a picture</label><input type="file" id="avatarFile" accept="image/*" class="sr"><button class="btn btn-sm btn-ghost" id="avatarClear" type="button">Remove picture</button></div></div>
+        <div class="field"><label for="pName">Nickname</label><input type="text" id="pName" maxlength="24" placeholder="Anything you like. Not your real name is fine."></div>
+        <div class="field"><label for="pBio"><span>About me</span><span class="count" id="pBioCount">0/160</span></label><textarea id="pBio" rows="3" maxlength="160" placeholder="A line about you, what helps you, what you are working on."></textarea></div>
+        <div class="row"><button class="btn btn-primary" type="submit">Save profile</button><span class="fine" id="pMsg" role="status"></span></div>
+        <p class="fine">Your picture stays on this device and is never uploaded. Your nickname and bio travel with your lantern code only if you turn sync on.</p>
+      </form>
+      <div class="card"><h2>Share, only if you want to</h2><p class="sub">Nothing is shared automatically. These make a picture or a link that you can send to a friend. Your private notes are never included.</p>
+        <div class="col-btns wide"><button class="btn" id="shareWeek" type="button">Share my week as a picture</button><button class="btn" id="shareInvite" type="button">Invite a friend to Heart Lantern</button></div>
+        <p class="fine" id="shareMsg" role="status"></p></div>
+    </div>
+    <div class="stats" id="pStats"></div>
+    <div class="card"><h2>My activity</h2><p class="sub">Your recent check-ins and lanterns, newest first. Only you can see this.</p><ul class="history" id="pHistory"></ul></div>
+  </section>
 </main>
 
 <footer class="foot">
@@ -342,9 +366,17 @@
 
 <dialog id="lanternDlg" aria-labelledby="ldTitle"><div class="dlg" id="lanternBody"></div></dialog>
 <dialog id="guideDlg" aria-labelledby="gdTitle"><div class="dlg" id="guideBody"></div></dialog>
+<dialog id="soundDlg" aria-labelledby="sdTitle"><div class="dlg">
+  <h2 id="sdTitle">Sound</h2>
+  <p class="sub">Calm music and soft effects, made in your browser. Both are off until you turn them on.</p>
+  <div class="sound-row"><button type="button" class="switch" id="musicToggle" role="switch" aria-checked="false"><span></span>Background music</button><label class="vol"><span class="sr">Music volume</span><input type="range" id="musicVol" min="0" max="100" value="60" aria-label="Music volume"></label></div>
+  <div class="sound-row"><button type="button" class="switch" id="sfxToggle" role="switch" aria-checked="true"><span></span>Sound effects</button><label class="vol"><span class="sr">Effects volume</span><input type="range" id="sfxVol" min="0" max="100" value="80" aria-label="Effects volume"></label></div>
+  <div class="row"><button class="btn btn-sm" id="sfxTest" type="button">Play a test sound</button><button class="btn btn-sm btn-ghost" id="soundClose" type="button">Close</button></div>
+</div></dialog>
 <dialog id="breathDlg" aria-labelledby="bdTitle"><div class="dlg center-text">
   <h2 id="bdTitle">Breathe with the lantern</h2>
-  <div class="chips center" id="patterns"></div>
+  <div class="chips center" id="patterns" role="group" aria-label="Breathing pattern"></div>
+  <div class="chips center" id="bDur" role="group" aria-label="How long"></div>
   <div class="breath"><div class="orb" id="orb"></div><div class="breath-text"><strong id="bLabel">Ready</strong><span id="bCount"></span></div></div>
   <p class="fine" id="bCycles"></p>
   <div class="row center"><button class="btn btn-primary" id="bStart" type="button">Start</button><button class="btn" id="bClose" type="button">Close</button></div>
@@ -358,5 +390,6 @@
 <script src="js/lantern.js"></script>
 <script src="js/app.js"></script>
 <script src="js/tools.js"></script>
+<script src="js/extras.js"></script>
 </body>
 </html>

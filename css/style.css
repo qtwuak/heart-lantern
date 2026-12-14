@@ -7,7 +7,7 @@
   --body: "Instrument Sans", "Noto Sans TC", system-ui, sans-serif;
   --hanzi: "LXGW WenKai TC", "Noto Serif TC", serif;
   --sky-top: #060d38; --sky-mid: #14226b; --horizon: #ffa070;
-  --ink: #fff3e2; --ink-2: #cdd2f5; --ink-3: #a3abdc;
+  --ink: #fff8ec; --ink-2: #e3e7ff; --ink-3: #c5cbf3;
   --surface: rgba(17, 29, 92, .78); --surface-2: rgba(255, 243, 226, .07); --line: rgba(255, 243, 226, .17);
   --field: rgba(4, 9, 42, .5); --solid: #121d62;
   --persimmon: #ff6a3d; --amber: #ffb547; --jade: #7ee0c3;
@@ -116,11 +116,11 @@ main { display: block; min-height: 80vh; }
 .ritual-pin { position: sticky; top: 0; height: 100svh; overflow: hidden; }
 #release { position: absolute; inset: 0; width: 100%; height: 100%; }
 .ritual-steps { list-style: none; margin: 0; padding: 0; position: absolute; left: clamp(18px, 8vw, 140px); top: 50%; translate: 0 -50%; width: min(500px, 82vw); }
-.ritual-steps li { padding: 20px 0 20px 26px; border-left: 2px solid var(--line); opacity: .28; transition: opacity .4s, border-color .4s; }
+.ritual-steps li { padding: 20px 0 20px 26px; border-left: 2px solid var(--line); opacity: .72; transition: opacity .4s, border-color .4s; }
 .ritual-steps li.on { opacity: 1; border-color: var(--accent); }
 .ritual-steps h2 { font-size: clamp(40px, 5.4vw, 80px); font-weight: 500; line-height: .95; margin-bottom: 8px; }
 .ritual-steps p { color: var(--ink-2); max-width: 40ch; }
-.ritual-cta { position: absolute; left: clamp(18px, 8vw, 140px); bottom: 5vh; }
+.ritual-cta { position: absolute; left: clamp(18px, 8vw, 140px); bottom: 5vh; display: flex; flex-wrap: wrap; gap: 12px; }
 
 .index, .promise { padding: 14vh clamp(18px, 8vw, 140px); }
 .display-2 { font: 500 clamp(44px, 7vw, 110px)/.9 var(--display); font-variation-settings: "opsz" 100; text-transform: uppercase; max-width: 12ch; margin-bottom: 6vh; }
@@ -276,7 +276,7 @@ blockquote s { color: var(--ink-3); } blockquote p { font: 600 19px/1.35 var(--d
 .cal .hd { color: var(--ink-3); }
 .day { aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; background: var(--surface-2); max-width: 44px; width: 100%; margin: auto; }
 .day.on { background: var(--c); color: var(--c-ink); font-weight: 700; }
-.day.today { outline: 2px solid var(--ink); } .day.future { opacity: .3; }
+.day.today { outline: 2px solid var(--ink); } .day.future { color: var(--ink-3); background: transparent; border: 1px dashed var(--line); }
 .swatches { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; font-size: 12px; }
 .swatches i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; }
 .insights p { margin: 10px 0; }
@@ -411,3 +411,46 @@ th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--line
   body.printing .print-only { display: block; margin-bottom: 16px; }
   body.printing textarea { color: #000; background: #fff; border-color: #999; }
 }
+
+/* ---- feedback round: contrast ---- */
+.hero-lede, .manifesto p, .ritual-steps p, .vertical, .promise dd, .sdgrow, .index a span { text-shadow: 0 1px 14px rgba(3, 6, 28, .75), 0 0 2px rgba(3, 6, 28, .5); }
+:root[data-sky="dawn"] .hero-lede, :root[data-sky="dawn"] .manifesto p, :root[data-sky="dawn"] .ritual-steps p, :root[data-sky="dawn"] .vertical, :root[data-sky="dawn"] .promise dd, :root[data-sky="dawn"] .sdgrow, :root[data-sky="dawn"] .index a span { text-shadow: none; }
+::placeholder { color: var(--ink-3); opacity: 1; }
+.fine, .sub, .hint, .count { color: var(--ink-2); }
+.ritual-steps li:not(.on) h2, .ritual-steps li:not(.on) p { color: var(--ink); }
+/* ---- sound dialog ---- */
+.sound-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.switch { display: inline-flex; align-items: center; gap: 12px; font: 600 16px var(--body); color: var(--ink); background: none; border: 0; cursor: pointer; padding: 6px 0; min-height: 44px; }
+.switch span { position: relative; width: 48px; height: 28px; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--ink-3); transition: background .2s; flex: none; }
+.switch span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--ink); transition: translate .2s; }
+.switch[aria-checked="true"] span { background: var(--accent); border-color: var(--accent); }
+.switch[aria-checked="true"] span::after { translate: 20px 0; background: var(--accent-ink); }
+.vol { flex: 1 1 140px; min-width: 120px; } .vol input { width: 100%; accent-color: var(--accent); }
+.pill-btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+/* ---- breathing length ---- */
+#bDur { margin-top: -4px; }
+/* ---- advice ---- */
+.advice { margin-top: 20px; } .advice .tip-block + .tip-block { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
+.advice h3 { font: 700 20px var(--display); margin-bottom: 6px; } .advice p { color: var(--ink-2); max-width: 62ch; }
+#advice, #wallAdvice { display: block; } #wallAdvice:not(:empty) { margin-top: 16px; }
+/* ---- directory ---- */
+.dir { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 12px; }
+.dir li { min-width: 0; overflow-wrap: anywhere; background: var(--surface-2); border: 1px solid var(--line); border-radius: 18px; padding: 16px 18px; }
+.dir-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px 16px; flex-wrap: wrap; }
+.dir h3 { font: 700 19px/1.25 var(--display); margin: 0; flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; } .dir p { margin: 6px 0 0; color: var(--ink-2); max-width: 68ch; } .dir .row { margin-top: 12px; }
+.dir .tag { font: 600 13px/1.35 var(--body); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; padding: 3px 12px; max-width: 100%; white-space: normal; }
+#dirNote { margin-top: 14px; }
+/* ---- profile ---- */
+.avatar-row { display: flex; gap: 18px; align-items: center; margin-bottom: 18px; flex-wrap: wrap; }
+.avatar { width: 96px; height: 96px; border-radius: 50%; display: grid; place-items: center; font: 700 42px var(--display); background: var(--surface-2); border: 2px solid var(--accent); overflow: hidden; flex: none; color: var(--ink); }
+.avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.col-btns { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; } .col-btns.wide { margin-top: 14px; } .col-btns.wide .btn { width: 100%; }
+.history { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 4px; }
+.history li { display: grid; grid-template-columns: 14px 1fr auto; gap: 14px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.history li i { width: 14px; height: 14px; border-radius: 50%; } .history li small { display: block; color: var(--ink-2); font-size: 14px; }
+.history time { color: var(--ink-3); font-size: 13px; text-align: right; } .history .empty { display: block; border: 0; }
+#pStats { margin-top: 20px; margin-bottom: 20px; }
+@media (max-width: 860px) { .ritual-cta { right: 18px; } .ritual-cta .btn-ghost { display: none; } .history li { grid-template-columns: 14px 1fr; } .history time { grid-column: 2; text-align: left; } }
+@media (prefers-reduced-motion: reduce) { .switch span, .switch span::after { transition: none; } }
+@media print { #soundDlg { display: none; } }
+.advice h2 + .tip-block { margin-top: 16px; }

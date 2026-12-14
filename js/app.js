@@ -94,7 +94,7 @@
   }
   function cloudWrite() {
     if (!syncOn() || !pulled) return;
-    var data = { checkins: sharedCheckins(), exams: S.exams, quests: S.quests, xp: S.xp, pomo: S.pomo, chat: S.chat.slice(-60) };
+    var data = { checkins: sharedCheckins(), exams: S.exams, quests: S.quests, xp: S.xp, pomo: S.pomo, chat: S.chat.slice(-60), profile: HL.profileSync ? HL.profileSync() : null };
     cloudRequest(SYNC_KEY, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fields: { data: { stringValue: JSON.stringify(data) } } }) })
       .then(function () { syncStatus("Synced just now."); })
       .catch(function () { syncStatus("Could not sync. Your data is still saved on this device."); });
@@ -151,6 +151,7 @@
         S.quests = Object.assign({}, data.quests, S.quests);
         store.set("quests", S.quests);
       }
+      if (data.profile && HL.profileApply) HL.profileApply(data.profile);
       if (data.pomo) {
         S.pomo = Object.assign({}, data.pomo, S.pomo);
         store.set("pomo", S.pomo); pushStateToServer();
@@ -372,7 +373,7 @@
     S.checkins[e.date] = e; store.set("checkins", S.checkins);
     var risk = CRISIS.test(e.note);
     msg.textContent = syncOn() ? "Saved and synced." : "Saved on this device."; pushStateToServer(); $("#saveBtn").textContent = "Update today's star";
-    HL.sky.setHorizon(HORIZON[e.mood]); paintAfter(e); if (risk) $("#after").prepend(crisisCard()); award("checkin"); paintTonight(); toast("A new star is lit in your sky");
+    HL.sky.setHorizon(HORIZON[e.mood]); paintAfter(e); if (risk) $("#after").prepend(crisisCard()); award("checkin"); paintTonight(); toast("A new star is lit in your sky"); if (HL.sfx) HL.sfx("star"); if (HL.afterCheckin) HL.afterCheckin(e);
   }
   function paintTonight() {
     var box = $("#tonight"); box.textContent = "";
@@ -545,7 +546,7 @@
     S.mine.unshift(o); store.set("mine", S.mine); apiFetch("/api/lanterns", { method: "POST", body: JSON.stringify(o) }).then(function (r) { if (r.lantern) { o.id = r.lantern.id; o.token = r.token; store.set("mine", S.mine); renderSea(); } }).catch(function (e) { if (e.message !== "offline") toast("Kept on this device only. The server did not accept it."); }); ta.value = ""; $("#wallCount").textContent = "0/400"; $("#wallCrisis").hidden = true; msg.textContent = "";
     var l = h("div", { class: "lantern " + (TAGCLS[o.tag] || "glow") + " launch" }, h("span", { class: "cap t" }), h("span", { class: "paper" }, h("span", { class: "snip", text: o.text })), h("span", { class: "cap b" }), h("span", { class: "tassel" }));
     document.body.appendChild(l); setTimeout(function () { l.remove(); }, 3100);
-    toast("Your lantern is rising"); award("lantern"); setTimeout(renderSea, 350);
+    toast("Your lantern is rising"); if (HL.sfx) HL.sfx("release"); award("lantern"); setTimeout(renderSea, 350);
   }
 
   /* ---------- exams ---------- */
@@ -575,7 +576,7 @@
   }
   /* breathing dialog */
   var PAT = { box: { name: "Box 4-4-4-4", steps: [["Breathe in", 4, "in"], ["Hold", 4, "hold"], ["Breathe out", 4, "out"], ["Hold", 4, "hold"]] }, calm: { name: "Calm 4-7-8", steps: [["Breathe in", 4, "in"], ["Hold", 7, "hold"], ["Breathe out", 8, "out"]] } };
-  var B = { run: false, t: null, cyc: 0, idx: 0, left: 0, max: 0, pat: "box" };
+  var B = { run: false, t: null, cyc: 0, idx: 0, left: 0, max: 0, pat: "box", dur: 0, end: 0 };
   function bStop(msg, done) {
     B.run = false; clearInterval(B.t); $("#bLabel").textContent = msg || "Ready"; $("#bCount").textContent = "";
     var o = $("#orb"); o.style.transitionDuration = "0.6s"; o.style.transform = "scale(.6)"; $("#bStart").textContent = "Start";
@@ -583,26 +584,30 @@
   }
   function bStep() {
     var steps = PAT[B.pat].steps, st = steps[B.idx], o = $("#orb"), kind = st[2], reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (HL.sfx) HL.sfx(kind === "in" ? "breathIn" : kind === "out" ? "breathOut" : "hold");
     $("#bLabel").textContent = st[0]; B.left = st[1]; $("#bCount").textContent = String(B.left);
     o.style.transitionDuration = reduce || kind === "hold" ? "0s" : st[1] + "s";
     if (kind === "in") o.style.transform = "scale(1)"; if (kind === "out") o.style.transform = "scale(.6)";
     clearInterval(B.t);
     B.t = setInterval(function () {
+      if (B.dur) { var rem = Math.ceil((B.end - Date.now()) / 1000); if (rem <= 0) { clearInterval(B.t); award("breathe"); bStop("Time is up. Well done. Now look around and name five things you can see.", true); if (HL.sfx) HL.sfx("done"); return; } $("#bCycles").textContent = Math.floor(rem / 60) + ":" + pad(rem % 60) + " left · " + B.cyc + (B.cyc === 1 ? " round" : " rounds"); }
       B.left--; if (B.left > 0) { $("#bCount").textContent = String(B.left); return; }
       clearInterval(B.t); B.idx++;
-      if (B.idx >= steps.length) { B.idx = 0; B.cyc++; $("#bCycles").textContent = B.cyc + (B.cyc === 1 ? " round" : " rounds"); award("breathe"); if (B.max && B.cyc >= B.max) { bStop("Well done. Now look around and name five things you can see.", true); return; } }
+      if (B.idx >= steps.length) { B.idx = 0; B.cyc++; if (!B.dur) $("#bCycles").textContent = B.cyc + (B.cyc === 1 ? " round" : " rounds"); award("breathe"); if (B.max && B.cyc >= B.max) { bStop("Well done. Now look around and name five things you can see.", true); return; } }
       bStep();
     }, 1000);
   }
-  function bStart(max) { if (B.run) { bStop(); return; } B.run = true; B.cyc = 0; B.idx = 0; B.max = max || 0; $("#bCycles").textContent = ""; $("#bGround").hidden = true; $("#bStart").textContent = "Stop"; bStep(); }
+  function bStart(max) { if (B.run) { bStop(); return; } B.run = true; B.cyc = 0; B.idx = 0; B.max = max || 0; if (max) { B.dur = 0; paintDur(); } B.end = Date.now() + B.dur * 60000; if (B.dur) $("#bCycles").textContent = B.dur + ":00 left"; $("#bCycles").textContent = ""; $("#bGround").hidden = true; $("#bStart").textContent = "Stop"; bStep(); }
   function openBreath(autoRounds) {
     var d = $("#breathDlg"); if (!d.open) d.showModal(); bStop(); $("#bCycles").textContent = ""; $("#bGround").hidden = true;
     if (autoRounds) { B.pat = "box"; paintPatterns(); setTimeout(function () { bStart(autoRounds); }, 300); }
   }
+  function paintDur() { $$("#bDur .chip").forEach(function (b) { b.setAttribute("aria-pressed", String(Number(b.dataset.m) === B.dur)); }); }
   function paintPatterns() { $$("#patterns .chip").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.k === B.pat)); }); }
   function buildBreath() {
     var pw = $("#patterns");
     Object.keys(PAT).forEach(function (k) { pw.appendChild(h("button", { type: "button", class: "chip", "data-k": k, "aria-pressed": String(k === B.pat), text: PAT[k].name, onclick: function () { if (B.run) bStop(); B.pat = k; paintPatterns(); } })); });
+    [[0, "Free"], [1, "1 min"], [3, "3 min"], [5, "5 min"]].forEach(function (d) { $("#bDur").appendChild(h("button", { type: "button", class: "chip", "data-m": String(d[0]), "aria-pressed": String(d[0] === B.dur), text: d[1], onclick: function () { if (B.run) bStop(); B.dur = d[0]; paintDur(); } })); });
     $("#bStart").addEventListener("click", function () { bStart(0); });
     $("#bClose").addEventListener("click", function () { $("#breathDlg").close(); });
     $("#breathDlg").addEventListener("close", function () { bStop(); });
@@ -619,7 +624,7 @@
     var s = Math.max(0, Math.ceil(T.rem / 1000)); $("#tDisplay").textContent = pad(Math.floor(s / 60)) + ":" + pad(s % 60);
     var done = S.pomo[today()] || 0; $("#tInfo").textContent = (T.mode === "focus" ? "Focus round" : "Break") + " · " + done + " focus " + (done === 1 ? "round" : "rounds") + " done today"; $("#tStart").textContent = T.run ? "Pause" : "Start";
   }
-  function beep() { try { if (!T.audio) return; var o = T.audio.createOscillator(), g = T.audio.createGain(); o.frequency.value = 660; g.gain.value = 0.08; o.connect(g); g.connect(T.audio.destination); o.start(); o.stop(T.audio.currentTime + 0.35); } catch (e) {} }
+  function beep() { if (HL.sfx) { HL.sfx("done"); return; } try { if (!T.audio) return; var o = T.audio.createOscillator(), g = T.audio.createGain(); o.frequency.value = 660; g.gain.value = 0.08; o.connect(g); g.connect(T.audio.destination); o.start(); o.stop(T.audio.currentTime + 0.35); } catch (e) {} }
   function tTick() {
     T.rem = T.end - Date.now();
     if (T.rem <= 0) { clearInterval(T.iv); T.run = false; beep(); if (T.mode === "focus") { S.pomo[today()] = (S.pomo[today()] || 0) + 1; store.set("pomo", S.pomo); pushStateToServer(); award("focus"); } T.mode = T.mode === "focus" ? "break" : "focus"; T.rem = tLen(); }
@@ -793,7 +798,7 @@
     document.documentElement.setAttribute("data-sky", t); $("#themeBtn").setAttribute("aria-pressed", String(t === "dawn")); $("#themeLabel").textContent = t === "dawn" ? "Night" : "Dawn";
     HL.sky.refresh();
   }
-  var VIEWS = ["home", "toolkit", "today", "sky", "lanterns", "exams", "ze", "library", "pulse", "about"];
+  var VIEWS = ["home", "toolkit", "today", "sky", "lanterns", "exams", "ze", "library", "pulse", "about", "profile"];
   function route() {
     var parts = (location.hash || "#home").slice(1).split("/"), name = parts[0]; if (name === "main") return; if (VIEWS.indexOf(name) < 0) name = "home";
     $$(".view").forEach(function (v) { v.hidden = v.dataset.view !== name; });
@@ -802,7 +807,7 @@
     if (name === "sky") renderSky(); if (name === "exams") { renderExams(); renderQuests(); } if (name === "lanterns") renderSea();
     if (name === "pulse") renderPulse(); if (name === "library") renderLibrary();
     if (name === "home") { drawMoon($("#heroMoon"), moonPhase(new Date())); } else HL.restoreHorizon();
-    HL.onRoute(name);
+    HL.onRoute(name); if (HL.onView) HL.onView(name, parts);
     if (name === "sky" && parts[1] === "code") $("#syncCard").scrollIntoView({ block: "center" });
     document.title = (name === "today" || name === "home" ? "" : name.charAt(0).toUpperCase() + name.slice(1) + " · ") + "Heart Lantern 心燈";
   }
@@ -823,7 +828,7 @@
     $("#menu").addEventListener("click", function (e) { if (e.target.closest("a")) $("#menu").close(); });
     $(".skip").addEventListener("click", function (e) { e.preventDefault(); var t = $(".view:not([hidden]) h1"); if (t) t.focus(); });
     D.weather.forEach(function (x) {
-      var b = h("button", { type: "button", style: "--c:var(--m" + x.v + ")", onclick: function () { S.draft.mood = x.v; S.touched = true; paintForm(); HL.sky.setHorizon(HORIZON[x.v]); location.hash = "#today"; } });
+      var b = h("button", { type: "button", style: "--c:var(--m" + x.v + ")", onclick: function () { if (HL.sfx) HL.sfx("tap"); S.draft.mood = x.v; S.touched = true; paintForm(); HL.sky.setHorizon(HORIZON[x.v]); location.hash = "#today"; } });
       b.innerHTML = D.icons[x.v]; b.appendChild(h("span", { text: x.name }));
       b.addEventListener("pointerenter", function () { HL.sky.setMood(x.v); }); b.addEventListener("focus", function () { HL.sky.setMood(x.v); });
       b.addEventListener("pointerleave", function () { HL.sky.setMood(0); }); b.addEventListener("blur", function () { HL.sky.setMood(0); });
@@ -840,6 +845,7 @@
     if (CLOUD) pullStateFromServer(); else detectServer();
     route();
   }
-  HL.app = { store: store, h: h, toast: toast, award: award, crisisCard: crisisCard, CRISIS: CRISIS, ymd: ymd };
+  HL.openBreath = function (mins) { var d = $("#breathDlg"); if (!d.open) d.showModal(); bStop(); B.dur = mins || 0; B.pat = "box"; paintPatterns(); paintDur(); if (mins) setTimeout(function () { bStart(0); }, 300); };
+  HL.app = { S: S, entries: entries, today: today, store: store, h: h, toast: toast, award: award, crisisCard: crisisCard, CRISIS: CRISIS, ymd: ymd };
   boot();
 })();
